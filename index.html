@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aplikasi Penjadwalan Kelas</title>
+    <!-- Menggunakan Tailwind CSS untuk tampilan yang modern dan responsif -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .font-logo {
+            font-family: 'Exo 2', sans-serif;
+        }
+        /* Style tambahan untuk mode cetak */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #area-cetak, #area-cetak * {
+                visibility: visible;
+            }
+            #area-cetak {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+            }
+            .no-print {
+                display: none;
+            }
+        }
+        
+        /* Animasi untuk aliran data di background */
+        @keyframes stream {
+            0% { transform: translateY(-100%); }
+            100% { transform: translateY(100vh); }
+        }
+        .data-stream {
+            position: absolute;
+            width: 1px;
+            height: 50%;
+            background: linear-gradient(to bottom, transparent, rgba(14, 165, 233, 0.5), transparent);
+            animation: stream 15s linear infinite;
+        }
+        /* Style untuk validasi maks 6 kelas */
+        .max-kelas-warning {
+            display: none;
+            color: #ef4444; /* red-500 */
+            font-size: 0.875rem;
+            margin-top: 0.5rem;
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-white to-blue-300 text-gray-800 transition-colors duration-300">
+
+    <!-- Elemen Latar Belakang Dekoratif -->
+    <div class="fixed top-0 left-0 w-full h-full -z-10 overflow-hidden">
+        <!-- Latar belakang pola sirkuit SVG -->
+        <svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" class="absolute top-0 left-0">
+            <defs>
+                <pattern id="circuit" patternUnits="userSpaceOnUse" width="100" height="100" class="text-sky-200">
+                    <path d="M 50 0 L 50 50 L 0 50 M 50 50 L 100 50 M 50 50 L 50 100" fill="none" stroke="currentColor" stroke-width="0.5"/>
+                    <circle cx="50" cy="50" r="2" fill="currentColor" />
+                    <circle cx="0" cy="0" r="1.5" fill="currentColor" />
+                </pattern>
+            </defs>
+            <rect width="100%" height="100%" fill="url(#circuit)" opacity="0.4" />
+        </svg>
+
+        <!-- Elemen Aliran Data (Baru) -->
+        <div class="data-stream" style="left: 10%; animation-delay: -5s;"></div>
+        <div class="data-stream" style="left: 25%; animation-delay: -2s; animation-duration: 12s;"></div>
+        <div class="data-stream" style="left: 45%; animation-delay: -10s; animation-duration: 18s;"></div>
+        <div class="data-stream" style="left: 65%; animation-delay: -1s;"></div>
+        <div class="data-stream" style="left: 80%; animation-delay: -8s; animation-duration: 13s;"></div>
+        <div class="data-stream" style="left: 95%; animation-delay: -4s;"></div>
+
+        <!-- Bentuk blur yang bergerak -->
+        <div class="absolute -top-20 -left-20 w-80 h-80 bg-sky-300/40 rounded-full filter blur-3xl opacity-60 animate-pulse"></div>
+        <div class="absolute -bottom-20 -right-20 w-96 h-96 bg-violet-300/40 rounded-full filter blur-3xl opacity-60 animate-pulse" style="animation-delay: 2s;"></div>
+    </div>
+
+
+    <!-- Layar Login (Simulasi) -->
+    <div id="login-screen" class="min-h-screen flex items-center justify-center p-4">
+        <div class="max-w-md w-full bg-white/70 backdrop-blur-lg p-8 rounded-2xl shadow-lg border border-gray-200/50">
+            <!-- Logo dan Nama Sekolah -->
+            <div class="flex flex-col items-center mb-6">
+                <svg class="w-20 h-20 text-sky-500 mb-2" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" stroke-width="1.5" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9 9 0 100-18 9 9 0 000 18z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 15.5V12M15.5 12.5L12 12M12 12L8.5 9.5M16.5 16.5L18 18M6 18l1.5-1.5M18 6l-1.5 1.5" />
+                    <circle cx="12" cy="8" r="1" fill="currentColor"/>
+                    <circle cx="16" cy="14" r="1" fill="currentColor"/>
+                    <circle cx="8" cy="14" r="1" fill="currentColor"/>
+                </svg>
+                <h1 class="font-logo text-4xl font-bold text-gray-800 tracking-widest uppercase">SMA Cyberaya</h1>
+            </div>
+
+            <!-- Tahap 1: Pilihan Peran -->
+            <div id="role-selection-view">
+                <h2 class="text-2xl font-bold text-center text-gray-900" data-lang="loginTitle">Masuk Sebagai</h2>
+                <div class="mt-8 grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <!-- Kartu Admin -->
+                    <div data-role="admin" class="role-card text-center p-4 border rounded-lg cursor-pointer hover:bg-sky-100 transition">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-12 h-12 mx-auto text-sky-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                        <h3 class="font-semibold mt-2" data-lang="roleAdmin">Admin</h3>
+                    </div>
+                    <!-- Kartu Guru -->
+                    <div data-role="guru" class="role-card text-center p-4 border rounded-lg cursor-pointer hover:bg-sky-100 transition">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-12 h-12 mx-auto text-sky-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M15 21v-1a6 6 0 00-1.781-4.121M12 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                        <h3 class="font-semibold mt-2" data-lang="roleTeacher">Guru</h3>
+                    </div>
+                    <!-- Kartu Siswa -->
+                    <div data-role="siswa" class="role-card text-center p-4 border rounded-lg cursor-pointer hover:bg-sky-100 transition">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-12 h-12 mx-auto text-sky-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M12 14l9-5-9-5-9 5 9 5z" /><path d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" /><path stroke-linecap="round" stroke-linejoin="round" d="M12 14l9-5-9-5-9 5 9 5zm0 0l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14zm-4 6v-7.5l4-2.222" /></svg>
+                        <h3 class="font-semibold mt-2" data-lang="roleStudent">Siswa</h3>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tahap 2: Pilihan Nama & Password -->
+            <div id="name-selection-view" class="hidden">
+                 <button id="back-to-roles" class="text-sm text-sky-600 hover:underline mb-4">&larr; <span data-lang="backButton">Kembali ke Pilihan Peran</span></button>
+                 <h2 id="name-selection-title" class="text-2xl font-bold text-center text-gray-900"></h2>
+                 <div class="mt-8 space-y-6">
+                    <div>
+                        <label for="user-selector" class="block mb-2 text-sm font-medium text-gray-700" data-lang="selectYourName">Pilih Nama Anda</label>
+                        <select id="user-selector" class="w-full p-3 border rounded-md bg-gray-50/80 focus:ring-2 focus:ring-blue-500">
+                            <!-- Opsi pengguna akan diisi oleh JS -->
+                        </select>
+                    </div>
+                    
+                    <div id="password-field" class="hidden">
+                         <label for="password-input" class="block mb-2 text-sm font-medium text-gray-700" data-lang="passwordLabel">Password</label>
+                        <input type="password" id="password-input" class="w-full p-3 border rounded-md bg-gray-50/80 focus:ring-2 focus:ring-blue-500" data-lang-placeholder="passwordPlaceholder" placeholder="Masukkan Password">
+                    </div>
+
+                    <p id="login-error" class="text-red-500 text-sm text-center h-6 -my-2"></p>
+
+                    <button id="btn-login" class="w-full bg-blue-600 text-white p-3 rounded-md hover:bg-blue-700 transition font-semibold text-lg" data-lang="loginButton">Masuk</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Konten Aplikasi Utama (tersembunyi awalnya) -->
+    <div id="app-content" class="container mx-auto p-4 md:p-8 hidden">
+        
+        <!-- Pengaturan Bahasa, Tema, dan Logout -->
+        <div class="flex justify-end items-center gap-4 mb-4 no-print">
+             <!-- Language Switcher -->
+            <div class="flex items-center">
+                <span class="mr-2 text-sm font-medium">ID</span>
+                <label for="language-toggle" class="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" value="" id="language-toggle" class="sr-only peer">
+                    <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                </label>
+                <span class="ml-2 text-sm font-medium">EN</span>
+            </div>
+            <!-- Tombol Tema Dihapus -->
+            <button id="btn-logout" class="bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-700 transition" data-lang="logoutButton">Keluar</button>
+        </div>
+
+        <header class="text-center mb-10 no-print">
+            <h1 class="text-4xl font-bold text-gray-900" data-lang="appTitle">Aplikasi Penjadwalan Kelas</h1>
+            <p id="welcome-message" class="text-lg text-gray-600 mt-2"></p>
+        </header>
+
+        <!-- ======================= TAMPILAN ADMIN ======================= -->
+        <div id="admin-view" class="hidden">
+            <main class="grid grid-cols-1 lg:grid-cols-2 gap-8 no-print">
+                <!-- Kolom Input Data Master -->
+                <div class="bg-white p-6 rounded-xl shadow-md space-y-6">
+                    <h2 class="text-2xl font-semibold border-b pb-3" data-lang="inputMasterTitle">1. Input Data Master</h2>
+                    <div>
+                        <h3 class="text-lg font-medium mb-2" data-lang="teacherData">Data Guru</h3>
+                        <form id="form-guru" class="flex flex-col sm:flex-row gap-2"><input type="text" id="nama-guru" data-lang-placeholder="teacherNamePlaceholder" placeholder="Nama Guru" class="flex-grow p-2 border rounded-md bg-gray-50 focus:ring-2 focus:ring-blue-500" required><select id="mapel-guru" class="p-2 border rounded-md bg-gray-50 focus:ring-2 focus:ring-blue-500" required><option value="" data-lang="selectSubjectOption">Pilih Mata Pelajaran</option></select><button type="submit" class="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 transition" data-lang="addButton">Tambah</button></form>
+                        <table class="w-full mt-3 text-sm text-left"><thead class="bg-gray-100"><tr><th class="p-2" data-lang="tableName">Nama</th><th class="p-2" data-lang="tableSubject">Mata Pelajaran</th><th class="p-2" data-lang="action">Aksi</th></tr></thead><tbody id="list-guru"></tbody></table>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-medium mb-2" data-lang="subjectData">Data Mata Pelajaran</h3>
+                        <form id="form-mapel" class="flex gap-2"><input type="text" id="nama-mapel" data-lang-placeholder="subjectNamePlaceholder" placeholder="Nama Mata Pelajaran" class="flex-grow p-2 border rounded-md bg-gray-50 focus:ring-2 focus:ring-blue-500" required><button type="submit" class="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 transition" data-lang="addButton">Tambah</button></form>
+                        <table class="w-full mt-3 text-sm text-left"><thead class="bg-gray-100"><tr><th class="p-2" data-lang="tableSubjectName">Nama Mata Pelajaran</th><th class="p-2" data-lang="action">Aksi</th></tr></thead><tbody id="list-mapel"></tbody></table>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-medium mb-2" data-lang="classData">Data Kelas</h3>
+                        <form id="form-kelas" class="flex gap-2"><input type="text" id="nama-kelas" data-lang-placeholder="classNamePlaceholder" placeholder="Nama Kelas (cth: 10-A)" class="flex-grow p-2 border rounded-md bg-gray-50 focus:ring-2 focus:ring-blue-500" required><button type="submit" class="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 transition" data-lang="addButton">Tambah</button></form>
+                        <table class="w-full mt-3 text-sm text-left"><thead class="bg-gray-100"><tr><th class="p-2" data-lang="tableClassName">Nama Kelas</th><th class="p-2" data-lang="action">Aksi</th></tr></thead><tbody id="list-kelas"></tbody></table>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-medium mb-2" data-lang="roomData">Data Ruang</h3>
+                        <form id="form-ruang" class="flex gap-2"><input type="text" id="nama-ruang" data-lang-placeholder="roomNamePlaceholder" placeholder="Nama Ruang (cth: R-101)" class="flex-grow p-2 border rounded-md bg-gray-50 focus:ring-2 focus:ring-blue-500" required><button type="submit" class="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 transition" data-lang="addButton">Tambah</button></form>
+                        <table class="w-full mt-3 text-sm text-left"><thead class="bg-gray-100"><tr><th class="p-2" data-lang="tableRoomName">Nama Ruang</th><th class="p-2" data-lang="action">Aksi</th></tr></thead><tbody id="list-ruang"></tbody></table>
+                    </div>
+                </div>
+
+                <!-- Kolom Generate Jadwal dan Manajemen Guru-Kelas -->
+                <div class="space-y-8">
+                    <div class="bg-white p-6 rounded-xl shadow-md">
+                        <h2 class="text-2xl font-semibold border-b pb-3" data-lang="generateScheduleTitle">2. Buat Jadwal</h2>
+                        <div class="mt-4"><p class="text-gray-600 mb-4" data-lang="generateScheduleDesc">Tombol ini akan membuat ulang jadwal secara acak berdasarkan data master dan aturan penugasan guru.</p><button id="btn-generate" class="w-full bg-green-600 text-white px-4 py-3 rounded-md hover:bg-green-700 transition text-lg font-semibold" data-lang="generateButton">Buat Ulang Jadwal Otomatis</button><div id="generation-status" class="mt-4 text-center"></div></div>
+                    </div>
+                    
+                    <!-- Fitur Baru: Filter Tampilan Jadwal untuk Admin -->
+                    <div class="bg-white p-6 rounded-xl shadow-md">
+                        <h2 class="text-2xl font-semibold border-b pb-3" data-lang="filterScheduleTitle">Filter Tampilan Jadwal</h2>
+                        <label for="admin-class-selector" class="block mb-2 text-sm font-medium mt-4" data-lang="selectClassView">Pilih Kelas untuk Ditampilkan:</label>
+                        <select id="admin-class-selector" class="w-full p-3 border rounded-md bg-gray-50 focus:ring-2 focus:ring-blue-500">
+                            <!-- Opsi akan diisi oleh JavaScript -->
+                        </select>
+                    </div>
+
+                    <!-- Fitur Baru: Atur Kelas Guru -->
+                    <div class="bg-white p-6 rounded-xl shadow-md">
+                        <h2 class="text-2xl font-semibold border-b pb-3" data-lang="assignTeacherTitle">3. Atur Kelas Guru</h2>
+                        <p class="text-sm text-gray-600 mt-2 mb-4" data-lang="assignTeacherDesc">Tandai kelas mana saja yang diajar oleh setiap guru (Maksimal 6 kelas per guru).</p>
+                        <div id="guru-kelas-management" class="space-y-6 max-h-[600px] overflow-y-auto pr-2">
+                            <!-- Daftar guru dan checkbox kelas akan dirender di sini -->
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+
+        <!-- ======================= TAMPILAN GURU ======================= -->
+        <!-- Fitur Tanggapan Siswa telah dihilangkan -->
+        <div id="teacher-view" class="hidden">
+             <p class="text-center text-lg" data-lang="teacherScheduleInfo">Jadwal di bawah ini adalah kelas-kelas yang Anda ajar.</p>
+        </div>
+
+        <!-- ======================= TAMPILAN SISWA ======================= -->
+        <!-- Siswa tidak perlu memilih kelas lagi, akan otomatis tampil -->
+        <div id="student-view" class="hidden">
+            <p class="text-center text-lg" data-lang="studentScheduleInfo">Menampilkan jadwal untuk kelas Anda.</p>
+        </div>
+
+        <!-- Bagian Tampilan Jadwal (Umum untuk semua peran) -->
+        <section id="area-cetak" class="mt-12">
+            <header class="text-center mb-6 hidden print:block">
+                 <h1 class="text-2xl font-bold text-gray-900" data-lang="scheduleTitlePrint">Jadwal Pelajaran</h1>
+            </header>
+            <div class="flex justify-end mb-4 no-print">
+                <button id="btn-cetak" class="bg-gray-700 text-white px-4 py-2 rounded-md hover:bg-gray-800 transition hidden" data-lang="printButton">Cetak Jadwal</button>
+            </div>
+            <div id="hasil-jadwal" class="space-y-10">
+                <!-- Hasil jadwal akan ditampilkan di sini -->
+            </div>
+        </section>
+
+    </div>
+
+    <!-- Custom Confirmation Modal -->
+    <div id="delete-modal" class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center hidden">
+        <div class="bg-white p-6 rounded-xl shadow-lg w-full max-w-sm m-4">
+            <h3 class="text-lg font-bold mb-4" data-lang="confirmDeleteTitle">Konfirmasi Hapus</h3>
+            <p class="mb-6" id="delete-modal-text"></p>
+            <div class="flex justify-end gap-4">
+                <button id="btn-cancel-delete" class="px-4 py-2 bg-gray-200 rounded-md hover:bg-gray-300" data-lang="cancelButton">Batal</button>
+                <button id="btn-confirm-delete" class="px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700" data-lang="deleteButton">Hapus</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Alert Modal -->
+    <div id="alert-modal" class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center hidden">
+        <div class="bg-white p-6 rounded-xl shadow-lg w-full max-w-sm m-4">
+            <h3 class="text-lg font-bold mb-4" id="alert-modal-title">Peringatan</h3>
+            <p class="mb-6" id="alert-modal-text"></p>
+            <div class="flex justify-end gap-4">
+                <button id="btn-ok-alert" class="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700">OK</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    // --- KAMUS UNTUK TERJEMAHAN ---
+    const translations = {
+        id: {
+            loginTitle: "Masuk Sebagai", roleAdmin: "Admin", roleTeacher: "Guru", roleStudent: "Siswa", loginButton: "Masuk", logoutButton: "Keluar",
+            backButton: "Kembali ke Pilihan Peran",
+            appTitle: "Aplikasi Penjadwalan Kelas",
+            inputMasterTitle: "1. Input Data Master", teacherData: "Data Guru", teacherNamePlaceholder: "Nama Guru", selectSubjectOption: "Pilih Mata Pelajaran", addButton: "Tambah", tableName: "Nama", tableSubject: "Mata Pelajaran",
+            subjectData: "Data Mata Pelajaran", subjectNamePlaceholder: "Nama Mata Pelajaran", tableSubjectName: "Nama Mata Pelajaran",
+            classData: "Data Kelas", classNamePlaceholder: "Nama Kelas (cth: 10-A)", tableClassName: "Nama Kelas",
+            roomData: "Data Ruang", roomNamePlaceholder: "Nama Ruang (cth: R-101)", tableRoomName: "Nama Ruang",
+            action: "Aksi", deleteButton: "Hapus",
+            confirmDeleteTitle: "Konfirmasi Hapus", confirmDeleteText: "Anda yakin ingin menghapus data ini?",
+            generateScheduleTitle: "2. Buat Jadwal", generateScheduleDesc: "Tombol ini akan membuat ulang jadwal secara acak berdasarkan data master dan aturan penugasan guru.", generateButton: "Buat Ulang Jadwal Otomatis",
+            assignTeacherTitle: "3. Atur Kelas Guru", assignTeacherDesc: "Tandai kelas mana saja yang diajar oleh setiap guru (Maksimal 6 kelas per guru).",
+            generatingStatus: "Membuat jadwal...", generatedStatus: "Jadwal berhasil dibuat!",
+            printButton: "Cetak Jadwal", scheduleTitlePrint: "Jadwal Pelajaran", scheduleForClass: "Jadwal Kelas", hour: "Jam", day: { Senin: "Senin", Selasa: "Selasa", Rabu: "Rabu", Kamis: "Kamis", Jumat: "Jumat" },
+            noSchedule: "Jadwal belum dibuat. Silakan klik tombol 'Buat Jadwal Otomatis'.", noScheduleForYou: "Jadwal untuk Anda belum tersedia.",
+            welcome: "Selamat Datang",
+            teacherScheduleInfo: "Jadwal di bawah ini adalah kelas-kelas yang Anda ajar.",
+            studentScheduleInfo: "Menampilkan jadwal untuk kelas Anda.",
+            selectYourName: "Pilih Nama Anda", selectNamePrompt: "Pilih nama...",
+            passwordLabel: "Password", passwordPlaceholder: "Masukkan Password", loginError: "Password salah!",
+            maxClassWarningTitle: "Batas Tercapai", maxClassWarningText: "Seorang guru hanya dapat mengajar maksimal 6 kelas.",
+            confirmDeleteGuru: "Menghapus guru ini juga akan menghapus data login dan penugasan kelasnya. Lanjutkan?",
+            filterScheduleTitle: "Filter Tampilan Jadwal",
+            selectClassView: "Pilih Kelas untuk Ditampilkan:",
+            allClasses: "Tampilkan Semua Kelas"
+        },
+        en: {
+            loginTitle: "Login As", roleAdmin: "Admin", roleTeacher: "Teacher", roleStudent: "Student", loginButton: "Login", logoutButton: "Logout",
+            backButton: "Back to Role Selection",
+            appTitle: "Class Scheduling Application",
+            inputMasterTitle: "1. Master Data Input", teacherData: "Teacher Data", teacherNamePlaceholder: "Teacher's Name", selectSubjectOption: "Select Subject", addButton: "Add", tableName: "Name", tableSubject: "Subject",
+            subjectData: "Subject Data", subjectNamePlaceholder: "Subject Name", tableSubjectName: "Subject Name",
+            classData: "Class Data", classNamePlaceholder: "Class Name (e.g., 10-A)", tableClassName: "Class Name",
+            roomData: "Room Data", roomNamePlaceholder: "Room Name (e.g., R-101)", tableRoomName: "Room Name",
+            action: "Action", deleteButton: "Delete",
+            confirmDeleteTitle: "Confirm Deletion", confirmDeleteText: "Are you sure you want to delete this data?",
+            generateScheduleTitle: "2. Generate Schedule", generateScheduleDesc: "This button will regenerate a random schedule based on master data and teacher assignments.", generateButton: "Regenerate Schedule Automatically",
+            assignTeacherTitle: "3. Assign Teacher Classes", assignTeacherDesc: "Check the classes each teacher is assigned to (Max 6 classes per teacher).",
+            generatingStatus: "Generating schedule...", generatedStatus: "Schedule generated successfully!",
+            printButton: "Print Schedule", scheduleTitlePrint: "Class Schedule", scheduleForClass: "Class Schedule", hour: "Hour", day: { Senin: "Monday", Selasa: "Tuesday", Rabu: "Wednesday", Kamis: "Thursday", Jumat: "Friday" },
+            noSchedule: "Schedule has not been generated. Please click the 'Generate Schedule Automatically' button.", noScheduleForYou: "Schedule for you is not available yet.",
+            welcome: "Welcome",
+            teacherScheduleInfo: "The schedule below shows the classes you are assigned to teach.",
+            studentScheduleInfo: "Showing the schedule for your class.",
+            selectYourName: "Select Your Name", selectNamePrompt: "Select name...",
+            passwordLabel: "Password", passwordPlaceholder: "Enter Password", loginError: "Incorrect password!",
+            maxClassWarningTitle: "Limit Reached", maxClassWarningText: "A teacher can only be assigned to a maximum of 6 classes.",
+            confirmDeleteGuru: "Deleting this teacher will also delete their login and class assignments. Continue?",
+            filterScheduleTitle: "Filter Schedule View",
+            selectClassView: "Select Class to Display:",
+            allClasses: "Show All Classes"
+        }
+    };
+    
+    // --- DATABASE SEMENTARA (LOKAL) ---
+    
+    // Data Kelas
+    const initialKelas = [ 
+        { id: 1, nama: 'XII.A' }, { id: 2, nama: 'XII.B' }, { id: 3, nama: 'XII.C' }, { id: 4, nama: 'XII.D' },
+        { id: 5, nama: 'XII.E' }, { id: 6, nama: 'XII.F' }, { id: 7, nama: 'XII.G' }, { id: 8, nama: 'XII.H' },
+        { id: 9, nama: 'XII.I' }, { id: 10, nama: 'XII.J' }, { id: 11, nama: 'XII.K' }, { id: 12, nama: 'XII.L' },
+    ];
+
+    // Data Pengguna (Admin, Guru, Siswa)
+    let users = [
+        { id: 101, name: 'Admin Utama', role: 'admin', kelas_id: null}, 
+        // Siswa
+        { id: 201, name: 'Ahmad', role: 'siswa', kelas_id: 1}, { id: 202, name: 'Rina', role: 'siswa', kelas_id: 2},
+        { id: 203, name: 'Charlie', role: 'siswa', kelas_id: 3}, { id: 204, name: 'Diana', role: 'siswa', kelas_id: 4},
+        { id: 205, name: 'Budi', role: 'siswa', kelas_id: 5}, { id: 206, name: 'Carla', role: 'siswa', kelas_id: 6},
+        { id: 207, name: 'Ega', role: 'siswa', kelas_id: 7}, { id: 208, name: 'Fahmi', role: 'siswa', kelas_id: 8},
+        { id: 209, name: 'Gilang', role: 'siswa', kelas_id: 9}, { id: 210, name: 'Hani', role: 'siswa', kelas_id: 10},
+        { id: 211, name: 'Indra', role: 'siswa', kelas_id: 11}, { id: 212, name: 'Jeni', role: 'siswa', kelas_id: 12},
+        // Guru (Nama diubah)
+        { id: 1, name: 'Iwan Setiawan', role: 'guru', kelas_id: null}, { id: 2, name: 'Ani Lestari', role: 'guru', kelas_id: null},
+        { id: 3, name: 'Citra Dewi', role: 'guru', kelas_id: null}, { id: 4, name: 'Dedi Wijaya', role: 'guru', kelas_id: null},
+        { id: 5, name: 'Eka Nuraini', role: 'guru', kelas_id: null}, { id: 6, name: 'Fajar Rizki', role: 'guru', kelas_id: null},
+        { id: 7, name: 'Gita Permata', role: 'guru', kelas_id: null}, { id: 8, name: 'Hadi Santoso', role: 'guru', kelas_id: null},
+        { id: 9, name: 'Indah Cahyani', role: 'guru', kelas_id: null}, { id: 10, name: 'Joko Susilo', role: 'guru', kelas_id: null},
+        { id: 11, name: 'Kartika Putri', role: 'guru', kelas_id: null}, { id: 12, name: 'Lia Amelia', role: 'guru', kelas_id: null},
+        { id: 13, name: 'Rendi Pratama', role: 'guru', kelas_id: null}, { id: 14, name: 'Sinta Dewi', role: 'guru', kelas_id: null},
+        { id: 15, name: 'Tari Lestari', role: 'guru', kelas_id: null}, { id: 16, name: 'Vino Bastian', role: 'guru', kelas_id: null},
+        { id: 17, name: 'Wulan Sari', role: 'guru', kelas_id: null}, { id: 18, name: 'Yoga Perdana', role: 'guru', kelas_id: null},
+    ];
+
+    // Data Mapel
+    const initialMapel = [
+        { id: 1, nama: 'Matematika' }, { id: 2, nama: 'Bahasa Indonesia' }, { id: 3, nama: 'Biologi' }, 
+        { id: 4, nama: 'Sejarah' }, { id: 5, nama: 'Fisika' }, { id: 6, nama: 'Kimia' }, 
+        { id: 7, nama: 'Bahasa Inggris' }, { id: 8, nama: 'Ekonomi' }, { id: 9, nama: 'Geografi' }, 
+        { id: 10, nama: 'Sosiologi' }, { id: 11, nama: 'PJOK' }, { id: 12, nama: 'Seni Budaya' }, 
+        { id: 13, nama: 'Informatika' }
+    ];
+
+    // Data Guru (Nama diubah dan diperbaiki)
+    const initialGuru = [
+        { id: 1, nama: 'Iwan Setiawan', id_mapel: 1 }, { id: 2, nama: 'Ani Lestari', id_mapel: 2 },
+        { id: 3, nama: 'Citra Dewi', id_mapel: 3 }, { id: 4, nama: 'Dedi Wijaya', id_mapel: 4 },
+        { id: 5, nama: 'Eka Nuraini', id_mapel: 5 }, { id: 6, nama: 'Fajar Rizki', id_mapel: 6 },
+        { id: 7, nama: 'Gita Permata', id_mapel: 7 }, { id: 8, nama: 'Hadi Santoso', id_mapel: 8 },
+        { id: 9, nama: 'Indah Cahyani', id_mapel: 9 }, { id: 10, nama: 'Joko Susilo', id_mapel: 10 },
+        { id: 11, nama: 'Kartika Putri', id_mapel: 11 }, { id: 12, nama: 'Lia Amelia', id_mapel: 12 },
+        { id: 13, nama: 'Rendi Pratama', id_mapel: 1 }, { id: 14, nama: 'Sinta Dewi', id_mapel: 2 },
+        { id: 15, nama: 'Tari Lestari', id_mapel: 3 }, { id: 16, nama: 'Vino Bastian', id_mapel: 5 },
+        { id: 17, nama: 'Wulan Sari', id_mapel: 6 }, { id: 18, nama: 'Yoga Perdana', id_mapel: 13 },
+    ];
+
+    // Data Ruang
+    const initialRuang = [ 
+        { id: 1, nama: 'R-101' }, { id: 2, nama: 'R-102' }, { id: 3, nama: 'R-103' }, { id: 4, nama: 'R-104' }, 
+        { id: 5, nama: 'R-201' }, { id: 6, nama: 'R-202' }, { id: 7, nama: 'R-203' }, { id: 8, nama: 'R-204' },
+        { id: 9, nama: 'Lab-Bio' }, { id: 10, nama: 'Lab-Fisika' }, { id: 11, nama: 'Lab-Kimia' }, 
+        { id: 12, nama: 'Lab-Komp' }, { id: 13, nama: 'Lapangan' }, { id: 14, nama: 'Aula' }
+    ];
+
+    // Data Penugasan Awal Guru ke Kelas
+    const initialGuruKelasAssignments = [
+        { id: 1, guru_id: 1, kelas_id: 1 }, { id: 2, guru_id: 1, kelas_id: 2 }, { id: 3, guru_id: 1, kelas_id: 3 },
+        { id: 4, guru_id: 1, kelas_id: 4 }, { id: 5, guru_id: 1, kelas_id: 5 }, { id: 6, guru_id: 1, kelas_id: 6 },
+        { id: 7, guru_id: 13, kelas_id: 7 }, { id: 8, guru_id: 13, kelas_id: 8 }, { id: 9, guru_id: 13, kelas_id: 9 },
+        { id: 10, guru_id: 13, kelas_id: 10 }, { id: 11, guru_id: 13, kelas_id: 11 }, { id: 12, guru_id: 13, kelas_id: 12 },
+        { id: 13, guru_id: 2, kelas_id: 1 }, { id: 14, guru_id: 2, kelas_id: 2 }, { id: 15, guru_id: 2, kelas_id: 3 },
+        { id: 16, guru_id: 2, kelas_id: 4 }, { id: 17, guru_id: 2, kelas_id: 5 }, { id: 18, guru_id: 2, kelas_id: 6 },
+        { id: 19, guru_id: 14, kelas_id: 7 }, { id: 20, guru_id: 14, kelas_id: 8 }, { id: 21, guru_id: 14, kelas_id: 9 },
+        { id: 22, guru_id: 14, kelas_id: 10 }, { id: 23, guru_id: 14, kelas_id: 11 }, { id: 24, guru_id: 14, kelas_id: 12 },
+        { id: 25, guru_id: 3, kelas_id: 1 }, { id: 26, guru_id: 3, kelas_id: 2 }, { id: 27, guru_id: 3, kelas_id: 3 },
+        { id: 28, guru_id: 3, kelas_id: 4 }, { id: 29, guru_id: 3, kelas_id: 5 }, { id: 30, guru_id: 3, kelas_id: 6 },
+        { id: 31, guru_id: 15, kelas_id: 7 }, { id: 32, guru_id: 15, kelas_id: 8 }, { id: 33, guru_id: 15, kelas_id: 9 },
+        { id: 34, guru_id: 15, kelas_id: 10 }, { id: 35, guru_id: 15, kelas_id: 11 }, { id: 36, guru_id: 15, kelas_id: 12 },
+        { id: 37, guru_id: 4, kelas_id: 1 }, { id: 38, guru_id: 4, kelas_id: 2 }, { id: 39, guru_id: 4, kelas_id: 3 },
+        { id: 40, guru_id: 4, kelas_id: 4 }, { id: 41, guru_id: 4, kelas_id: 5 }, { id: 42, guru_id: 4, kelas_id: 6 },
+        { id: 43, guru_id: 5, kelas_id: 1 }, { id: 44, guru_id: 5, kelas_id: 2 }, { id: 45, guru_id: 5, kelas_id: 3 },
+        { id: 46, guru_id: 16, kelas_id: 4 }, { id: 47, guru_id: 16, kelas_id: 5 }, { id: 48, guru_id: 16, kelas_id: 6 },
+        { id: 49, guru_id: 6, kelas_id: 1 }, { id: 50, guru_id: 6, kelas_id: 2 }, { id: 51, guru_id: 6, kelas_id: 3 },
+        { id: 52, guru_id: 17, kelas_id: 4 }, { id: 53, guru_id: 17, kelas_id: 5 }, { id: 54, guru_id: 17, kelas_id: 6 },
+        { id: 55, guru_id: 7, kelas_id: 1 }, { id: 56, guru_id: 7, kelas_id: 2 }, { id: 57, guru_id: 7, kelas_id: 3 },
+        { id: 58, guru_id: 7, kelas_id: 4 }, { id: 59, guru_id: 7, kelas_id: 5 }, { id: 60, guru_id: 7, kelas_id: 6 },
+        { id: 61, guru_id: 8, kelas_id: 7 }, { id: 62, guru_id: 8, kelas_id: 8 }, { id: 63, guru_id: 8, kelas_id: 9 },
+        { id: 64, guru_id: 8, kelas_id: 10 }, { id: 65, guru_id: 8, kelas_id: 11 }, { id: 66, guru_id: 8, kelas_id: 12 },
+        { id: 67, guru_id: 9, kelas_id: 7 }, { id: 68, guru_id: 9, kelas_id: 8 }, { id: 69, guru_id: 9, kelas_id: 9 },
+        { id: 70, guru_id: 9, kelas_id: 10 }, { id: 71, guru_id: 9, kelas_id: 11 }, { id: 72, guru_id: 9, kelas_id: 12 },
+        { id: 73, guru_id: 10, kelas_id: 7 }, { id: 74, guru_id: 10, kelas_id: 8 }, { id: 75, guru_id: 10, kelas_id: 9 },
+        { id: 76, guru_id: 10, kelas_id: 10 }, { id: 77, guru_id: 10, kelas_id: 11 }, { id: 78, guru_id: 10, kelas_id: 12 },
+        { id: 79, guru_id: 11, kelas_id: 1 }, { id: 80, guru_id: 11, kelas_id: 3 }, { id: 81, guru_id: 11, kelas_id: 5 },
+        { id: 82, guru_id: 11, kelas_id: 7 }, { id: 83, guru_id: 11, kelas_id: 9 }, { id: 84, guru_id: 11, kelas_id: 11 },
+        { id: 85, guru_id: 12, kelas_id: 1 }, { id: 86, guru_id: 12, kelas_id: 4 }, { id: 87, guru_id: 12, kelas_id: 6 },
+        { id: 88, guru_id: 12, kelas_id: 8 }, { id: 89, guru_id: 12, kelas_id: 10 }, { id: 90, guru_id: 12, kelas_id: 12 },
+        { id: 91, guru_id: 18, kelas_id: 2 }, { id: 92, guru_id: 18, kelas_id: 4 }, { id: 93, guru_id: 18, kelas_id: 6 },
+        { id: 94, guru_id: 18, kelas_id: 8 }, { id: 95, guru_id: 18, kelas_id: 10 }, { id: 96, guru_id: 18, kelas_id: 12 }
+    ];
+
+    // Variabel utama untuk data
+    let data = {
+        guru: [...initialGuru],
+        mapel: [...initialMapel],
+        kelas: [...initialKelas],
+        ruang: [...initialRuang]
+    };
+    
+    let guruKelasAssignments = []; // Akan diisi saat init
+    let jadwal = {};
+    
+    const HARI = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'];
+    const JAM = ['07:00-08:00', '08:00-09:00', '09:00-10:00', '10:00-11:00', '11:00-12:00'];
+    let currentLang = 'id';
+    let currentUser = null;
+
+    // --- FUNGSI MODAL KUSTOM ---
+    const alertModal = document.getElementById('alert-modal');
+    const alertModalTitle = document.getElementById('alert-modal-title');
+    const alertModalText = document.getElementById('alert-modal-text');
+    const btnOkAlert = document.getElementById('btn-ok-alert');
+
+    function showAlert(title, text) {
+        alertModalTitle.textContent = title;
+        alertModalText.textContent = text;
+        alertModal.classList.remove('hidden');
+    }
+    btnOkAlert.addEventListener('click', () => alertModal.classList.add('hidden'));
+
+    // --- FUNGSI AUTH & UI CONTROL ---
+    const loginScreen = document.getElementById('login-screen');
+    const appContent = document.getElementById('app-content');
+    const userSelector = document.getElementById('user-selector');
+    const roleSelectionView = document.getElementById('role-selection-view');
+    const nameSelectionView = document.getElementById('name-selection-view');
+    const nameSelectionTitle = document.getElementById('name-selection-title');
+    const passwordField = document.getElementById('password-field');
+    const loginError = document.getElementById('login-error');
+    
+    function showLogin() {
+        loginScreen.style.display = 'flex';
+        appContent.style.display = 'none';
+        roleSelectionView.style.display = 'block';
+        nameSelectionView.style.display = 'none';
+        currentUser = null;
+        sessionStorage.removeItem('currentUser');
+        loginError.textContent = '';
+    }
+
+    function showApp() {
+        loginScreen.style.display = 'none';
+        appContent.style.display = 'block';
+        document.getElementById('welcome-message').textContent = `${translations[currentLang].welcome}, ${currentUser.name}!`;
+        updateViewBasedOnRole();
+    }
+    
+    function updateViewBasedOnRole() {
+        document.getElementById('admin-view').style.display = 'none';
+        document.getElementById('teacher-view').style.display = 'none';
+        document.getElementById('student-view').style.display = 'none';
+        
+        if (currentUser.role === 'admin') {
+            document.getElementById('admin-view').style.display = 'block';
+            renderAll();
+        } else if (currentUser.role === 'guru') {
+            document.getElementById('teacher-view').style.display = 'block';
+            renderJadwal(); // Guru hanya lihat jadwal
+        } else if (currentUser.role === 'siswa') {
+            document.getElementById('student-view').style.display = 'block';
+            // Siswa langsung lihat jadwal kelasnya
+            renderJadwal({ role: 'siswa', classId: currentUser.kelas_id });
+        }
+    }
+    
+    roleSelectionView.addEventListener('click', (e) => {
+        const roleCard = e.target.closest('.role-card');
+        if (roleCard) {
+            const role = roleCard.dataset.role;
+            populateUserSelector(role);
+            
+            const roleKey = {admin: 'roleAdmin', guru: 'roleTeacher', siswa: 'roleStudent'}[role];
+            nameSelectionTitle.textContent = `${translations[currentLang].loginTitle} ${translations[currentLang][roleKey]}`;
+            
+            passwordField.classList.remove('hidden'); // Selalu tampilkan kolom password
+            
+            roleSelectionView.style.display = 'none';
+            nameSelectionView.style.display = 'block';
+        }
+    });
+
+    document.getElementById('back-to-roles').addEventListener('click', () => {
+        roleSelectionView.style.display = 'block';
+        nameSelectionView.style.display = 'none';
+        loginError.textContent = '';
+    });
+
+
+    function populateUserSelector(role = null) {
+        userSelector.innerHTML = `<option value="">${translations[currentLang].selectNamePrompt}</option>`;
+        const usersToDisplay = role ? users.filter(u => u.role === role) : [];
+        if(usersToDisplay.length > 0) {
+            usersToDisplay.forEach(user => {
+                const option = document.createElement('option');
+                option.value = user.id;
+                option.textContent = user.name;
+                userSelector.appendChild(option);
+            });
+        }
+    }
+
+    document.getElementById('btn-login').addEventListener('click', () => {
+        const selectedUserId = parseInt(userSelector.value);
+        if (!selectedUserId) return;
+
+        loginError.textContent = '';
+        currentUser = users.find(u => u.id === selectedUserId);
+        
+        const password = document.getElementById('password-input').value;
+        let passwordCorrect = false;
+
+        if (currentUser.role === 'admin' && password === '12345678') {
+            passwordCorrect = true;
+        } else if (currentUser.role === 'guru' && password === 'GURUCYBERAYA') {
+            passwordCorrect = true;
+        } else if (currentUser.role === 'siswa' && password === '12345678') {
+            passwordCorrect = true;
+        }
+
+        if (passwordCorrect) {
+            sessionStorage.setItem('currentUser', JSON.stringify(currentUser));
+            showApp();
+            document.getElementById('password-input').value = '';
+        } else {
+            loginError.textContent = translations[currentLang].loginError;
+        }
+    });
+
+    document.getElementById('btn-logout').addEventListener('click', showLogin);
+
+    // --- FUNGSI PENGATURAN BAHASA DAN TEMA ---
+    const languageToggle = document.getElementById('language-toggle');
+
+    function setLanguage(lang) {
+        currentLang = lang;
+        document.documentElement.lang = lang;
+        document.querySelectorAll('[data-lang]').forEach(el => {
+            const key = el.getAttribute('data-lang');
+            if (translations[lang][key] && typeof translations[lang][key] !== 'object') { 
+                el.textContent = translations[lang][key]; 
+            }
+        });
+        document.querySelectorAll('[data-lang-placeholder]').forEach(el => {
+            const key = el.getAttribute('data-lang-placeholder');
+             if (translations[lang][key]) { el.placeholder = translations[lang][key]; }
+        });
+        localStorage.setItem('language', lang);
+        if (currentUser) {
+             document.getElementById('welcome-message').textContent = `${translations[currentLang].welcome}, ${currentUser.name}!`;
+        }
+        if(appContent.style.display === 'block'){
+            updateViewBasedOnRole();
+        }
+    }
+
+    languageToggle.addEventListener('change', (e) => { setLanguage(e.target.checked ? 'en' : 'id'); });
+
+    
+    // --- FUNGSI RENDER DATA ---
+    function renderAll() {
+        renderGuru(); renderMapel(); renderKelas(); renderRuang(); 
+        updateMapelOptions();
+        populateAdminClassSelector(); // Panggil fungsi baru
+        renderGuruKelasManagement(); // Render fitur baru
+        renderJadwal(); // Tampilkan semua jadwal saat pertama kali
+    }
+    function renderGuru() { const list = document.getElementById('list-guru'); list.innerHTML = data.guru.map(g => { const mapel = data.mapel.find(m => m.id === g.id_mapel); return `<tr class="border-b"><td class="p-2">${g.nama}</td><td class="p-2">${mapel ? mapel.nama : ''}</td><td class="p-2"><button class="text-red-500 hover:text-red-700 text-sm font-medium btn-delete" data-id="${g.id}" data-type="guru">${translations[currentLang].deleteButton}</button></td></tr>`; }).join(''); }
+    function renderMapel() { const list = document.getElementById('list-mapel'); list.innerHTML = data.mapel.map(m => `<tr class="border-b"><td class="p-2">${m.nama}</td><td class="p-2"><button class="text-red-500 hover:text-red-700 text-sm font-medium btn-delete" data-id="${m.id}" data-type="mapel">${translations[currentLang].deleteButton}</button></td></tr>`).join(''); }
+    function renderKelas() { const list = document.getElementById('list-kelas'); list.innerHTML = data.kelas.map(k => `<tr class="border-b"><td class="p-2">${k.nama}</td><td class="p-2"><button class="text-red-500 hover:text-red-700 text-sm font-medium btn-delete" data-id="${k.id}" data-type="kelas">${translations[currentLang].deleteButton}</button></td></tr>`).join(''); }
+    function renderRuang() { const list = document.getElementById('list-ruang'); list.innerHTML = data.ruang.map(r => `<tr class="border-b"><td class="p-2">${r.nama}</td><td class="p-2"><button class="text-red-500 hover:text-red-700 text-sm font-medium btn-delete" data-id="${r.id}" data-type="ruang">${translations[currentLang].deleteButton}</button></td></tr>`).join(''); }
+
+    function updateMapelOptions() { const sel = document.getElementById('mapel-guru'); const opt = sel.querySelector('option[value=""]'); sel.innerHTML = ''; if (opt) {sel.appendChild(opt)}; data.mapel.forEach(m => { const o = document.createElement('option'); o.value = m.id; o.textContent = m.nama; sel.appendChild(o); }); }
+
+    // --- Fungsi Baru: Mengisi Pilihan Filter Kelas Admin ---
+    function populateAdminClassSelector() {
+        const sel = document.getElementById('admin-class-selector');
+        sel.innerHTML = `<option value="all">${translations[currentLang].allClasses}</option>`; // Opsi default
+        data.kelas.forEach(k => {
+            const o = document.createElement('option');
+            o.value = k.id;
+            o.textContent = k.nama;
+            sel.appendChild(o);
+        });
+    }
+
+    // --- RENDER FITUR BARU: MANAJEMEN KELAS GURU ---
+    function renderGuruKelasManagement() {
+        const container = document.getElementById('guru-kelas-management');
+        container.innerHTML = '';
+        data.guru.forEach(guru => {
+            const mapel = data.mapel.find(m => m.id === guru.id_mapel);
+            const guruElement = document.createElement('div');
+            guruElement.className = 'border p-4 rounded-lg';
+            
+            let checkboxesHTML = data.kelas.map(kelas => {
+                const isChecked = guruKelasAssignments.some(a => a.guru_id === guru.id && a.kelas_id === kelas.id);
+                return `
+                    <label class="flex items-center space-x-2">
+                        <input type="checkbox" class="guru-kelas-checkbox" 
+                               data-guru-id="${guru.id}" 
+                               data-kelas-id="${kelas.id}" 
+                               ${isChecked ? 'checked' : ''}>
+                        <span>${kelas.nama}</span>
+                    </label>
+                `;
+            }).join('');
+
+            guruElement.innerHTML = `
+                <h4 class="font-semibold text-lg">${guru.nama} <span class="text-sm font-normal text-gray-500">(${mapel ? mapel.nama : 'Belum ada mapel'})</span></h4>
+                <div class="grid grid-cols-3 sm:grid-cols-4 gap-2 mt-3">
+                    ${checkboxesHTML}
+                </div>
+                <p class="max-kelas-warning" id="warning-${guru.id}">${translations[currentLang].maxClassWarningText}</p>
+            `;
+            container.appendChild(guruElement);
+        });
+    }
+
+    // --- LOGIKA AKSI PENGGUNA ---
+
+    document.getElementById('form-guru').addEventListener('submit', function(e) { e.preventDefault(); const nameInput = document.getElementById('nama-guru'); const mapelInput = document.getElementById('mapel-guru'); if (nameInput.value.trim() && mapelInput.value) { const newId = Date.now(); users.push({ id: newId, name: nameInput.value.trim(), role: 'guru', kelas_id: null }); data.guru.push({ id: newId, nama: nameInput.value.trim(), id_mapel: parseInt(mapelInput.value) }); renderGuru(); renderGuruKelasManagement(); nameInput.value = ''; mapelInput.value = ''; } });
+    document.getElementById('form-mapel').addEventListener('submit', function(e) { e.preventDefault(); const input = document.getElementById('nama-mapel'); if (input.value.trim()) { data.mapel.push({ id: Date.now(), nama: input.value.trim() }); renderMapel(); updateMapelOptions(); renderGuruKelasManagement(); input.value = ''; } });
+    document.getElementById('form-kelas').addEventListener('submit', function(e) { e.preventDefault(); const input = document.getElementById('nama-kelas'); if (input.value.trim()) { data.kelas.push({ id: Date.now(), nama: input.value.trim() }); renderKelas(); renderGuruKelasManagement(); input.value = ''; } });
+    document.getElementById('form-ruang').addEventListener('submit', function(e) { e.preventDefault(); const input = document.getElementById('nama-ruang'); if (input.value.trim()) { data.ruang.push({ id: Date.now(), nama: input.value.trim() }); renderRuang(); input.value = ''; } });
+    
+    // --- LOGIKA DELETE ---
+    const deleteModal = document.getElementById('delete-modal');
+    const deleteModalText = document.getElementById('delete-modal-text');
+    const btnConfirmDelete = document.getElementById('btn-confirm-delete');
+    const btnCancelDelete = document.getElementById('btn-cancel-delete');
+    let itemToDelete = null;
+
+    function showDeleteModal(id, type) {
+        itemToDelete = { id: parseInt(id), type: type };
+        if (type === 'guru') {
+            deleteModalText.textContent = translations[currentLang].confirmDeleteGuru;
+        } else {
+            deleteModalText.textContent = translations[currentLang].confirmDeleteText;
+        }
+        deleteModal.classList.remove('hidden'); 
+    }
+    function hideDeleteModal() { deleteModal.classList.add('hidden'); itemToDelete = null; }
+
+    document.getElementById('admin-view').addEventListener('click', function(e) { if (e.target.classList.contains('btn-delete')) { showDeleteModal(e.target.dataset.id, e.target.dataset.type); } });
+    btnCancelDelete.addEventListener('click', hideDeleteModal);
+    btnConfirmDelete.addEventListener('click', function() { 
+        if (itemToDelete) { 
+            const { id, type } = itemToDelete; 
+            if (type === 'guru') { 
+                users = users.filter(u => u.id !== id); 
+                guruKelasAssignments = guruKelasAssignments.filter(a => a.guru_id !== id);
+            } 
+            if (data[type]) {
+                data[type] = data[type].filter(item => item.id !== id); 
+            }
+            renderAll(); 
+            hideDeleteModal(); 
+        } 
+    });
+
+    // --- LOGIKA MANAJEMEN KELAS GURU (BARU) ---
+    document.getElementById('guru-kelas-management').addEventListener('change', function(e) {
+        if (e.target.classList.contains('guru-kelas-checkbox')) {
+            const guruId = parseInt(e.target.dataset.guruId);
+            const kelasId = parseInt(e.target.dataset.kelasId);
+            const isChecked = e.target.checked;
+            const warningElement = document.getElementById(`warning-${guruId}`);
+
+            // Validasi Max 6 Kelas
+            const currentAssignments = guruKelasAssignments.filter(a => a.guru_id === guruId);
+            if (isChecked && currentAssignments.length >= 6) {
+                e.target.checked = false; // Batalkan centang
+                warningElement.style.display = 'block';
+                showAlert(translations[currentLang].maxClassWarningTitle, translations[currentLang].maxClassWarningText);
+                return;
+            }
+            warningElement.style.display = 'none';
+
+            if (isChecked) {
+                // Tambah penugasan
+                const newAssignment = { id: Date.now(), guru_id: guruId, kelas_id: kelasId };
+                guruKelasAssignments.push(newAssignment);
+            } else {
+                // Hapus penugasan
+                guruKelasAssignments = guruKelasAssignments.filter(a => !(a.guru_id === guruId && a.kelas_id === kelasId));
+            }
+            saveAssignmentsToSession(); // Simpan perubahan ke session
+        }
+    });
+
+    // --- Fungsi Simpan & Muat Penugasan dari Session Storage ---
+    function saveAssignmentsToSession() {
+        sessionStorage.setItem('guruKelasAssignments', JSON.stringify(guruKelasAssignments));
+    }
+
+    function loadAssignmentsFromSession() {
+        const saved = sessionStorage.getItem('guruKelasAssignments');
+        if (saved) {
+            return JSON.parse(saved);
+        } else {
+            // Jika tidak ada, kembalikan salinan data awal
+            return [...initialGuruKelasAssignments];
+        }
+    }
+
+
+    // --- LOGIKA JADWAL (BARU, SUDAH DIPERBAIKI) ---
+    document.getElementById('btn-generate').addEventListener('click', function() { 
+        const statusDiv = document.getElementById('generation-status'); 
+        statusDiv.textContent = translations[currentLang].generatingStatus; 
+        statusDiv.classList.add('text-blue-600'); 
+        
+        setTimeout(() => {
+            jadwal = generateRandomSchedule(); 
+            sessionStorage.setItem('jadwal', JSON.stringify(jadwal)); // Simpan jadwal ke session
+            
+            // Perbarui tampilan jadwal admin sesuai filter yang sedang aktif
+            const adminSelector = document.getElementById('admin-class-selector');
+            if (currentUser.role === 'admin' && adminSelector.value !== 'all') {
+                renderJadwal({ classId: parseInt(adminSelector.value) });
+            } else {
+                renderJadwal();
+            }
+            
+            statusDiv.textContent = translations[currentLang].generatedStatus; 
+            statusDiv.classList.remove('text-blue-600'); 
+            statusDiv.classList.add('text-green-600'); 
+        }, 50);
+    });
+    
+    function getRuangLogic(mapelNama, ruangSudahDipakaiDiJamIni) {
+        let preferredPool = [];
+        let generalPool = data.ruang.filter(r => r.nama.toLowerCase().startsWith('r-') || r.nama.toLowerCase().includes('aula'));
+        let specialtyRoom = null;
+
+        if (mapelNama === 'PJOK') {
+            specialtyRoom = data.ruang.find(r => r.nama.toLowerCase().includes('lapangan'));
+        } else if (mapelNama === 'Biologi') {
+            specialtyRoom = data.ruang.find(r => r.nama.toLowerCase().includes('lab-bio'));
+        } else if (mapelNama === 'Fisika') {
+            specialtyRoom = data.ruang.find(r => r.nama.toLowerCase().includes('lab-fis'));
+        } else if (mapelNama === 'Kimia') {
+            specialtyRoom = data.ruang.find(r => r.nama.toLowerCase().includes('lab-kim'));
+        } else if (mapelNama === 'Informatika') {
+            specialtyRoom = data.ruang.find(r => r.nama.toLowerCase().includes('lab-komp'));
+        }
+
+        // 1. Coba cari ruang khusus (jika ada) dan jika belum dipakai
+        if (specialtyRoom && !ruangSudahDipakaiDiJamIni.has(specialtyRoom.id)) {
+            return specialtyRoom;
+        }
+
+        // 2. Jika ruang khusus tidak ada, atau sudah dipakai, cari di ruang umum
+        let availableGeneralRooms = generalPool.filter(r => !ruangSudahDipakaiDiJamIni.has(r.id));
+        if (availableGeneralRooms.length > 0) {
+            return availableGeneralRooms[Math.floor(Math.random() * availableGeneralRooms.length)];
+        }
+        
+        // 3. Fallback: Jika semua ruang umum penuh, pakai lab lain yang kosong (jika terpaksa)
+        let availableSpecialtyRooms = data.ruang.filter(r => 
+            !r.nama.toLowerCase().startsWith('r-') &&
+            !r.nama.toLowerCase().includes('aula') &&
+            !ruangSudahDipakaiDiJamIni.has(r.id)
+        );
+        if (availableSpecialtyRooms.length > 0) {
+            return availableSpecialtyRooms[Math.floor(Math.random() * availableSpecialtyRooms.length)];
+        }
+
+        return null; // Benar-benar tidak ada ruang tersisa
+    }
+
+    function generateRandomSchedule() {
+        let newJadwal = {};
+        data.kelas.forEach(k => {
+            newJadwal[k.id] = {};
+            HARI.forEach(h => {
+                newJadwal[k.id][h] = {};
+                JAM.forEach(j => { newJadwal[k.id][h][j] = null; });
+            });
+        });
+
+        HARI.forEach(hari => {
+            JAM.forEach(jam => {
+                let guruSudahMengajarDiJamIni = new Set();
+                let ruangSudahDipakaiDiJamIni = new Set();
+
+                data.kelas.forEach(k => { // Iterasi per kelas
+                    // Ambil daftar GURU ID yang ditugaskan ke kelas ini
+                    const assignmentDiKelasIni = guruKelasAssignments.filter(a => a.kelas_id === k.id);
+                    let guruIdsDiKelasIni = assignmentDiKelasIni.map(a => a.guru_id);
+                    
+                    // Acak urutan guru di kelas ini
+                    guruIdsDiKelasIni.sort(() => 0.5 - Math.random());
+
+                    for (const guruId of guruIdsDiKelasIni) {
+                        // Cek apakah guru ini sudah mengajar di jam ini
+                        if (guruSudahMengajarDiJamIni.has(guruId)) {
+                            continue; // Guru ini sibuk, coba guru lain
+                        }
+
+                        // Dapatkan data guru dan mapelnya
+                        const guru = data.guru.find(g => g.id === guruId);
+                        if (!guru) continue; // Guru tidak ditemukan (seharusnya tidak terjadi)
+                        
+                        const mapel = data.mapel.find(m => m.id === guru.id_mapel);
+                        if (!mapel) continue; // Mapel tidak ditemukan
+
+                        // Dapatkan ruang yang sesuai
+                        const ruangDipilih = getRuangLogic(mapel.nama, ruangSudahDipakaiDiJamIni);
+
+                        if (ruangDipilih) { // Tidak perlu cek .has() lagi, sudah di handle
+                            // Sukses!
+                            newJadwal[k.id][hari][jam] = { 
+                                mapel: mapel.nama, 
+                                guru: guru.nama, // PASTI ADA NAMANYA
+                                ruang: ruangDipilih.nama 
+                            };
+                            guruSudahMengajarDiJamIni.add(guruId);
+                            ruangSudahDipakaiDiJamIni.add(ruangDipilih.id);
+                            break; // Lanjut ke kelas berikutnya, slot ini sudah terisi
+                        }
+                        // Jika ruang tidak ditemukan atau sudah dipakai, loop lanjut ke guru lain
+                    }
+                });
+            });
+        });
+        return newJadwal;
+    }
+
+    // --- RENDER JADWAL (BARU) ---
+    function renderJadwal(filter = {}) {
+        const container = document.getElementById('hasil-jadwal');
+        container.innerHTML = '';
+        if (Object.keys(jadwal).length === 0 || !jadwal) { container.innerHTML = `<p class="text-center text-gray-500">${currentUser.role === 'admin' ? translations[currentLang].noSchedule : translations[currentLang].noScheduleForYou}</p>`; return; }
+        
+        let kelasToRender = [];
+        if (currentUser.role === 'admin') {
+            // Logika filter baru untuk Admin
+            if (filter.classId) {
+                kelasToRender = data.kelas.filter(k => k.id === filter.classId);
+            } else {
+                // Cek filter dropdown
+                const adminSelector = document.getElementById('admin-class-selector');
+                if (adminSelector && adminSelector.value !== 'all') {
+                    kelasToRender = data.kelas.filter(k => k.id === parseInt(adminSelector.value));
+                } else {
+                    kelasToRender = data.kelas; // Default tampilkan semua
+                }
+            }
+        } else if (currentUser.role === 'guru') {
+            // Guru: hanya render kelas yang dia ditugaskan
+            const myClassIds = guruKelasAssignments.filter(a => a.guru_id === currentUser.id).map(a => a.kelas_id);
+            kelasToRender = data.kelas.filter(k => myClassIds.includes(k.id));
+        } else if (currentUser.role === 'siswa' && filter.classId) {
+            // Siswa: hanya render kelasnya
+            kelasToRender = data.kelas.filter(k => k.id === filter.classId);
+        }
+        
+        if(kelasToRender.length === 0 && currentUser.role !== 'admin') {
+             container.innerHTML = `<p class="text-center text-gray-500">${translations[currentLang].noScheduleForYou}</p>`;
+             return;
+        }
+
+        kelasToRender.forEach(k => {
+            const jadwalKelas = jadwal[k.id];
+            if (!jadwalKelas) return;
+            let tableHTML = `<div class="bg-white p-6 rounded-xl shadow-md overflow-x-auto"><h3 class="text-xl font-bold mb-4 text-gray-800">${translations[currentLang].scheduleForClass}: ${k.nama}</h3><table class="w-full border-collapse text-center"><thead><tr class="bg-gray-200"><th class="border p-2 w-1/6">${translations[currentLang].hour}</th>${HARI.map(h => `<th class="border p-2">${translations[currentLang].day[h]}</th>`).join('')}</tr></thead><tbody>${JAM.map(jam => `<tr><td class="border p-2 font-medium bg-gray-100">${jam}</td>${HARI.map(hari => { 
+                const slot = jadwalKelas[hari]?.[jam]; 
+                
+                if (slot) {
+                    // --- REVISI BARU: Logika Highlight untuk Guru ---
+                    let mapelClass = "font-semibold text-blue-700";
+                    let guruClass = "text-gray-600";
+                    
+                    // Cek jika user adalah guru DAN nama guru di slot jadwal = nama guru yg login
+                    if (currentUser.role === 'guru' && slot.guru === currentUser.name) {
+                        mapelClass = "font-bold text-blue-600"; // Mapel jadi bold
+                        guruClass = "font-bold text-blue-700"; // Nama guru jadi bold
+                    }
+                    // --- AKHIR REVISI ---
+                    
+                    return `<td class="border p-2 text-xs leading-tight">
+                                <div class="${mapelClass}">${slot.mapel}</div>
+                                <div class="${guruClass}">${slot.guru}</div>
+                                <div class="text-gray-500 italic">(${slot.ruang})</div>
+                            </td>`;
+                } else {
+                    return '<td class="border p-2 bg-gray-50"></td>';
+                }
+                
+            }).join('')}</tr>`).join('')}</tbody></table></div>`;
+            container.innerHTML += tableHTML;
+        });
+        
+        document.getElementById('btn-cetak').style.display = container.innerHTML !== '' ? 'block' : 'none';
+    }
+    
+    // --- FUNGSI CETAK ---
+    document.getElementById('btn-cetak').addEventListener('click', () => window.print());
+
+    // --- INISIALISASI ---
+    document.addEventListener('DOMContentLoaded', () => {
+        // Muat data penugasan dari session atau gunakan data awal
+        guruKelasAssignments = loadAssignmentsFromSession();
+
+        const savedUser = sessionStorage.getItem('currentUser');
+        const savedJadwal = sessionStorage.getItem('jadwal');
+        
+        if(savedJadwal) {
+            jadwal = JSON.parse(savedJadwal);
+        } else {
+            // Jika tidak ada jadwal di session, buat jadwal acak pertama kali
+            jadwal = generateRandomSchedule();
+            sessionStorage.setItem('jadwal', JSON.stringify(jadwal));
+        }
+
+        if (savedUser) {
+            currentUser = JSON.parse(savedUser);
+            showApp();
+        } else {
+            showLogin();
+        }
+        
+        // --- Event Listener Baru untuk Filter Admin ---
+        document.getElementById('admin-class-selector').addEventListener('change', (e) => {
+            const selectedValue = e.target.value;
+            if (selectedValue === 'all') {
+                renderJadwal(); // Tanpa filter
+            } else {
+                renderJadwal({ classId: parseInt(selectedValue) }); // Filter berdasarkan ID kelas
+            }
+        });
+
+        // Hapus logika event listener untuk tema
+        // const themeToggle = document.getElementById('theme-toggle'); ... (dst)
+
+        const savedLang = localStorage.getItem('language') || 'id';
+        languageToggle.checked = savedLang === 'en';
+        setLanguage(savedLang);
+    });
+    </script>
+</body>
+</html>
